@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>八字流年人生K线图 — 丙戌·辛金</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+:root {
+  --bg: #0d0d0d;
+  --card: #1a1a1a;
+  --text: #e0d5c1;
+  --gold: #c9a95c;
+  --red: #c0392b;
+  --green: #27ae60;
+  --border: #2a2a2a;
+  --accent: #8b6f47;
+  --up: #c0392b;
+  --down: #27ae60;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding-bottom: env(safe-area-inset-bottom);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+}
+.header {
+  text-align: center;
+  padding: 20px 16px 12px;
+  background: linear-gradient(180deg, #1a1208 0%, var(--bg) 100%);
+}
+.header h1 {
+  font-size: 22px;
+  color: var(--gold);
+  letter-spacing: 3px;
+  font-weight: 600;
+}
+.header .subtitle {
+  font-size: 12px;
+  color: var(--accent);
+  margin-top: 4px;
+  letter-spacing: 1px;
+}
+/* ---- 八字盘 ---- */
+.bazi-card {
+  margin: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.bazi-title {
+  font-size: 13px;
+  color: var(--gold);
+  padding: 10px 14px 0;
+  letter-spacing: 2px;
+}
+.bazi-table {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  padding: 10px 14px 14px;
+  text-align: center;
+  font-size: 13px;
+}
+.bazi-table .head { color: #888; font-size: 11px; }
+.bazi-table .stem { font-size: 22px; font-weight: 700; color: #fff; line-height: 1.2; }
+.bazi-table .branch { font-size: 20px; font-weight: 600; color: var(--gold); }
+.bazi-table .hidden { font-size: 10px; color: #777; margin-top: 1px; }
+.bazi-table .ten { font-size: 11px; color: #aaa; margin-top: 2px; padding: 1px 6px; border-radius: 8px; background: #222; display: inline-block; }
+.daymaster-badge {
+  display: inline-block;
+  background: var(--gold);
+  color: #000;
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+/* ---- 大运 ---- */
+.dayun-row {
+  margin: 0 14px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dayun-chip {
+  flex: 1 1 auto;
+  min-width: 54px;
+  text-align: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 4px;
+  font-size: 11px;
+}
+.dayun-chip .dy-stem { color: #fff; font-weight: 700; font-size: 15px; }
+.dayun-chip .dy-branch { color: var(--gold); font-size: 13px; }
+.dayun-chip .dy-age { color: #666; font-size: 10px; }
+.dayun-chip.active { border-color: var(--gold); background: #1f1a0e; }
+
+/* ---- 图表 ---- */
+.chart-wrap {
+  margin: 0 8px 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.chart-wrap .chart-inner {
+  width: 100%;
+  height: 460px;
+}
+
+/* ---- 图例 ---- */
+.legend-row {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  padding: 0 14px 6px;
+  font-size: 12px;
+  color: #999;
+}
+.legend-row span { display: flex; align-items: center; gap: 6px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.legend-dot.up { background: var(--up); }
+.legend-dot.down { background: var(--down); }
+
+/* ---- 年份详情弹窗 ---- */
+.popup-overlay {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 100;
+  justify-content: center;
+  align-items: center;
+}
+.popup-overlay.show { display: flex; }
+.popup-card {
+  background: #1e1e1e;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 18px;
+  width: 85vw;
+  max-width: 340px;
+  text-align: center;
+}
+.popup-card .pop-year { font-size: 28px; color: var(--gold); font-weight: 700; }
+.popup-card .pop-pillar { font-size: 18px; color: #fff; margin: 4px 0; }
+.popup-card .pop-score { font-size: 36px; font-weight: 700; margin: 8px 0; }
+.popup-card .pop-detail { font-size: 12px; color: #999; line-height: 1.8; }
+.popup-card .pop-close {
+  margin-top: 14px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 8px 32px;
+  border-radius: 20px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+/* ---- 五行条 ---- */
+.wuxing-bar {
+  margin: 0 14px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.wuxing-bar .wx-label { color: #999; width: 20px; text-align: center; }
+.wuxing-bar .wx-track { flex:1; height: 6px; background: #222; border-radius: 3px; overflow: hidden; }
+.wuxing-bar .wx-fill { height: 100%; border-radius: 3px; }
+.wuxing-bar .wx-val { color: #666; font-size: 11px; width: 24px; }
+.wx-metal { background: #f5f0e8; } .wx-water { background: #4a90d9; }
+.wx-wood { background: #5b8c5a; } .wx-fire { background: #d94a4a; }
+.wx-earth { background: #c9a95c; }
+
+/* ---- Toast ---- */
+.toast {
+  position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);
+  background: #333; color: #fff; padding: 8px 18px; border-radius: 20px;
+  font-size: 12px; z-index: 200; opacity: 0; transition: opacity 0.3s;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>八 字 流 年 · 人 生 K 线</h1>
+  <div class="subtitle">丙戌年 · 戊戌月 · 辛巳日 · 乙未时</div>
+</div>
+
+<!-- 八字盘 -->
+<div class="bazi-card">
+  <div class="bazi-title">📅 四柱八字 · 命盘</div>
+  <div class="bazi-table" id="baziTable"></div>
+</div>
+
+<!-- 五行分布 -->
+<div id="wuxingBars"></div>
+
+<!-- 大运 -->
+<div style="padding:0 14px 4px;font-size:13px;color:var(--gold);letter-spacing:2px;">🔄 大运流年（10年一运）</div>
+<div class="dayun-row" id="dayunRow"></div>
+
+<!-- K线图 -->
+<div class="chart-wrap">
+  <div class="chart-inner" id="klines"></div>
+</div>
+<div class="legend-row">
+  <span><i class="legend-dot up"></i> 红烛 · 岁末胜岁初（流年渐入佳境）</span>
+  <span><i class="legend-dot down"></i> 绿烛 · 岁末逊岁初（流年先盛后衰）</span>
+</div>
+
+<!-- 弹窗 -->
+<div class="popup-overlay" id="popupOverlay" onclick="closePopup()">
+  <div class="popup-card" onclick="event.stopPropagation()">
+    <div class="pop-year" id="popYear"></div>
+    <div class="pop-pillar" id="popPillar"></div>
+    <div class="pop-score" id="popScore"></div>
+    <div class="pop-detail" id="popDetail"></div>
+    <button class="pop-close" onclick="closePopup()">关 闭</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== 基础数据 ====================
+const STEMS = ['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'];
+const BRANCHES = ['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
+const STEM_ELEM = ['木','木','火','火','土','土','金','金','水','水'];  // 天干五行
+const BRANCH_ELEM = ['水','土','木','木','土','火','火','土','金','金','土','水']; // 地支本气五行
+const STEM_YY = ['阳','阴','阳','阴','阳','阴','阳','阴','阳','阴']; // 天干阴阳
+const ELEM_REL = { '金':'土','水':'金','木':'水','火':'木','土':'火' }; // 生我者
+const ELEM_GEN = { '金':'水','水':'木','木':'火','火':'土','土':'金' }; // 我生者
+const ELEM_CTRL = { '金':'木','水':'火','木':'土','火':'金','土':'水' }; // 我克者
+const ELEM_BY = { '金':'火','水':'土','木':'金','火':'水','土':'木' };   // 克我者
+
+// 地支藏干 (本气/中气/余气)
+const HIDDEN = {
+  '子':['癸'], '丑':['己','癸','辛'], '寅':['甲','丙','戊'],
+  '卯':['乙'], '辰':['戊','乙','癸'], '巳':['丙','庚','戊'],
+  '午':['丁','己'], '未':['己','丁','乙'], '申':['庚','壬','戊'],
+  '酉':['辛'], '戌':['戊','辛','丁'], '亥':['壬','甲']
+};
+
+// 出生信息
+const BIRTH = { year:2006, month:10, day:19, hour:14, minute:14, gender:'男', lat:31.15, lng:121.10 };
+
+// ==================== 公历→儒略日 ====================
+function toJDN(y, m, d) {
+  const a = Math.floor((14 - m) / 12);
+  const yy = y + 4800 - a;
+  const mm = m + 12 * a - 3;
+  return d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+}
+
+// ==================== 日柱计算 (以2000-01-01=戊午[54]为基准) ====================
+const REF_JDN = toJDN(2000, 1, 1);
+const REF_SEX = 54; // 戊午在六十甲子中的序号(0-59)
+
+function dayPillar(y, m, d) {
+  const jdn = toJDN(y, m, d);
+  const diff = jdn - REF_JDN;
+  const idx = ((REF_SEX + diff) % 60 + 60) % 60;
+  return { stem: STEMS[idx % 10], branch: BRANCHES[idx % 12], idx };
+}
+
+// ==================== 年柱 ====================
+function yearPillar(y) {
+  const si = ((y - 4) % 10 + 10) % 10;
+  const bi = ((y - 4) % 12 + 12) % 12;
+  return { stem: STEMS[si], branch: BRANCHES[bi], stemIdx: si, branchIdx: bi };
+}
+
+// ==================== 月柱 (按节气) ====================
+// 近似节气日期 (阳历月日，每年差1-2天)
+const SOLAR_TERMS = [
+  { name:'立春', m:2, d:4 }, { name:'惊蛰', m:3, d:6 }, { name:'清明', m:4, d:5 },
+  { name:'立夏', m:5, d:6 }, { name:'芒种', m:6, d:6 }, { name:'小暑', m:7, d:7 },
+  { name:'立秋', m:8, d:7 }, { name:'白露', m:9, d:8 }, { name:'寒露', m:10, d:8 },
+  { name:'立冬', m:11, d:7 }, { name:'大雪', m:12, d:7 }, { name:'小寒', m:1, d:6 }
+];
+
+// 年上起月表: 甲己→丙寅, 乙庚→戊寅, 丙辛→庚寅, 丁壬→壬寅, 戊癸→甲寅
+const MONTH_STEM_OFFSET = [2,4,6,8,0]; // 对应年干%5的月干起点
+
+// 日上起时表: 甲己→甲子, 乙庚→丙子, 丙辛→戊子, 丁壬→庚子, 戊癸→壬子
+const HOUR_STEM_OFFSET = [0,2,4,6,8];
+
+function monthBranchIndex(m, d) {
+  // 按节气区间划分月份，返回地支序号(0=子,1=丑,2=寅,...,11=亥)
+  const dt = m * 100 + d;
+  const ranges = [
+    { s: 204, e: 306 },   // 寅月 -> 地支2
+    { s: 306, e: 405 },   // 卯月 -> 地支3
+    { s: 405, e: 506 },   // 辰月 -> 地支4
+    { s: 506, e: 606 },   // 巳月 -> 地支5
+    { s: 606, e: 707 },   // 午月 -> 地支6
+    { s: 707, e: 807 },   // 未月 -> 地支7
+    { s: 807, e: 908 },   // 申月 -> 地支8
+    { s: 908, e: 1008 },  // 酉月 -> 地支9
+    { s: 1008, e: 1107 }, // 戌月 -> 地支10
+    { s: 1107, e: 1207 }, // 亥月 -> 地支11
+    { s: 1207, e: 106 },  // 子月 -> 地支0 (跨年)
+    { s: 106, e: 204 },   // 丑月 -> 地支1
+  ];
+  var branchIdx = [2,3,4,5,6,7,8,9,10,11,0,1];
+  for (var i = 0; i < 12; i++) {
+    var r = ranges[i];
+    if (r.s <= r.e) { if (dt >= r.s && dt < r.e) return branchIdx[i]; }
+    else { if (dt >= r.s || dt < r.e) return branchIdx[i]; }
+  }
+  return 1;
+}
+
+function monthPillar(y, m, d) {
+  const yearStemIdx = ((y - 4) % 10 + 10) % 10;
+  const mb = monthBranchIndex(m, d); // 地支序号 (0=子,...,10=戌,...,11=亥)
+  // 月序数: 寅=1, 卯=2, ..., 戌=9, 亥=10, 子=11, 丑=12
+  const monthOrder = ((mb - 2 + 12) % 12) + 1;
+  const offset = MONTH_STEM_OFFSET[yearStemIdx % 5];
+  const ms = (offset + monthOrder - 1) % 10;
+  return { stem: STEMS[ms], branch: BRANCHES[mb], stemIdx: ms, branchIdx: mb };
+}
+
+function hourBranchIndex(h, min) {
+  const idx = Math.floor((h + (min || 0) / 60 + 1) / 2) % 12;
+  return idx;
+}
+
+function hourPillar(dayStemIdx, h, min) {
+  const hb = hourBranchIndex(h, min);
+  const offset = HOUR_STEM_OFFSET[dayStemIdx % 5];
+  const hs = (offset + hb) % 10;
+  return { stem: STEMS[hs], branch: BRANCHES[hb], stemIdx: hs, branchIdx: hb };
+}
+
+// ==================== 十神计算 ====================
+function tenGod(dayStemIdx, otherStemIdx) {
+  const dElem = STEM_ELEM[dayStemIdx];
+  const oElem = STEM_ELEM[otherStemIdx];
+  const same = (dayStemIdx % 2) === (otherStemIdx % 2); // 同阴阳
+  if (dElem === oElem) return same ? '比肩' : '劫财';
+  if (ELEM_GEN[dElem] === oElem) return same ? '食神' : '伤官';
+  if (ELEM_REL[dElem] === oElem) return same ? '偏印' : '正印';
+  if (ELEM_CTRL[dElem] === oElem) return same ? '偏财' : '正财';
+  if (ELEM_BY[dElem] === oElem) return same ? '七杀' : '正官';
+  return '—';
+}
+
+// ==================== 六十甲子号→干支 ====================
+function sexToStemBranch(idx) {
+  const i = ((idx % 60) + 60) % 60;
+  return { stem: STEMS[i % 10], branch: BRANCHES[i % 12], stemIdx: i % 10, branchIdx: i % 12 };
+}
+
+// ==================== 排盘 ====================
+const yp = yearPillar(BIRTH.year);
+const mp = monthPillar(BIRTH.year, BIRTH.month, BIRTH.day);
+const dp = dayPillar(BIRTH.year, BIRTH.month, BIRTH.day);
+const hp = hourPillar(dp.stemIdx, BIRTH.hour, BIRTH.minute);
+
+const DAY_STEM_IDX = dp.stemIdx;
+const DAY_ELEM = STEM_ELEM[DAY_STEM_IDX];
+
+// 日主身强判定: 辛金生于戌月(土旺生金), 年支月支双戌土, 时支未土 → 土旺生金 → 身强
+const BODY_STRONG = true;
+
+// 十神
+const pillars = [
+  { label:'年柱', stem:yp.stem, branch:yp.branch, ten:tenGod(DAY_STEM_IDX, yp.stemIdx), hidden:HIDDEN[yp.branch] },
+  { label:'月柱', stem:mp.stem, branch:mp.branch, ten:tenGod(DAY_STEM_IDX, mp.stemIdx), hidden:HIDDEN[mp.branch] },
+  { label:'日柱', stem:dp.stem, branch:dp.branch, ten:'日主', hidden:HIDDEN[dp.branch], isDay:true },
+  { label:'时柱', stem:hp.stem, branch:hp.branch, ten:tenGod(DAY_STEM_IDX, hp.stemIdx), hidden:HIDDEN[hp.branch] }
+];
+
+// ==================== 渲染八字盘 ====================
+(function renderBazi() {
+  const container = document.getElementById('baziTable');
+  // 表头
+  ['','年柱','月柱','日柱','时柱'].forEach(h => {
+    const d = document.createElement('div'); d.className='head'; d.textContent=h; container.appendChild(d);
+  });
+  // 天干
+  const labels = ['天干','地支','藏干','十神'];
+  pillars.forEach((p,i) => {
+    if (i===0) { const d=document.createElement('div'); d.className='head'; d.textContent='天干'; container.appendChild(d); }
+    const d = document.createElement('div'); d.className='stem';
+    if (p.isDay) d.innerHTML = p.stem + ' <span class="daymaster-badge">日主</span>';
+    else d.textContent = p.stem;
+    container.appendChild(d);
+  });
+  // 地支
+  pillars.forEach((p,i) => {
+    if (i===0) { const d=document.createElement('div'); d.className='head'; d.textContent='地支'; container.appendChild(d); }
+    const d = document.createElement('div'); d.className='branch'; d.textContent=p.branch; container.appendChild(d);
+  });
+  // 藏干
+  pillars.forEach((p,i) => {
+    if (i===0) { const d=document.createElement('div'); d.className='head'; d.textContent='藏干'; container.appendChild(d); }
+    const d = document.createElement('div'); d.className='hidden'; d.textContent=p.hidden.join(' '); container.appendChild(d);
+  });
+  // 十神
+  pillars.forEach((p,i) => {
+    if (i===0) { const d=document.createElement('div'); d.className='head'; d.textContent='十神'; container.appendChild(d); }
+    const d = document.createElement('div'); d.className='ten'; d.textContent=p.ten; container.appendChild(d);
+  });
+})();
+
+// ==================== 五行统计 ====================
+(function renderWuxing() {
+  const count = { '金':0,'水':0,'木':0,'火':0,'土':0 };
+  // 天干
+  pillars.forEach(p => { count[STEM_ELEM[STEMS.indexOf(p.stem)]]++; });
+  // 地支本气
+  pillars.forEach(p => { count[BRANCH_ELEM[BRANCHES.indexOf(p.branch)]]++; });
+  const max = Math.max(...Object.values(count));
+  const container = document.getElementById('wuxingBars');
+  const names = ['金','水','木','火','土'], colors=['wx-metal','wx-water','wx-wood','wx-fire','wx-earth'];
+  names.forEach((n,i) => {
+    const row = document.createElement('div'); row.className='wuxing-bar';
+    const pct = Math.round(count[n] / max * 100);
+    row.innerHTML = `<span class="wx-label">${n}</span><span class="wx-track"><span class="wx-fill ${colors[i]}" style="width:${pct}%"></span></span><span class="wx-val">${count[n]}</span>`;
+    container.appendChild(row);
+  });
+})();
+
+// ==================== 大运计算 ====================
+// 阳年男顺排, 阴年男逆排; 阳年女逆排, 阴年女顺排
+const yangYear = STEM_YY[yp.stemIdx] === '阳';
+const forward = (BIRTH.gender === '男') ? yangYear : !yangYear;
+
+// 起运计算: 从出生日到下一个/上一个节气的天数，3天=1岁
+function findNextSolarTerm(y, m, d) {
+  // 返回距下一个节气的天数
+  for (const st of SOLAR_TERMS) {
+    const stDate = new Date(y, st.m - 1, st.d);
+    const birthDate = new Date(y, m - 1, d);
+    if (stDate > birthDate) return { days: (stDate - birthDate) / 86400000, term: st };
+  }
+  // 如果在12月小寒之后，取次年立春
+  const st = SOLAR_TERMS[0];
+  const stDate = new Date(y + 1, st.m - 1, st.d);
+  const birthDate = new Date(y, m - 1, d);
+  return { days: (stDate - birthDate) / 86400000, term: st };
+}
+function findPrevSolarTerm(y, m, d) {
+  for (let i = SOLAR_TERMS.length - 1; i >= 0; i--) {
+    const st = SOLAR_TERMS[i];
+    const stDate = new Date(y, st.m - 1, st.d);
+    const birthDate = new Date(y, m - 1, d);
+    if (stDate < birthDate) return { days: (birthDate - stDate) / 86400000, term: st };
+  }
+  const st = SOLAR_TERMS[SOLAR_TERMS.length - 1];
+  const stDate = new Date(y - 1, st.m - 1, st.d);
+  const birthDate = new Date(y, m - 1, d);
+  return { days: (birthDate - stDate) / 86400000, term: st };
+}
+
+const termInfo = forward ? findNextSolarTerm(BIRTH.year, BIRTH.month, BIRTH.day) : findPrevSolarTerm(BIRTH.year, BIRTH.month, BIRTH.day);
+const startAge = Math.round(termInfo.days / 3 * 10) / 10; // 起运年龄
+
+// 六十甲子序号 (stemIdx*6 - branchIdx*5 求同余解)
+function stemBranchToSex(si, bi) {
+  return ((si * 6 - bi * 5) % 60 + 60) % 60;
+}
+
+// 生成大运
+const dayuns = [];
+for (let i = 0; i < 8; i++) {
+  const offset = forward ? (i + 1) : -(i + 1);
+  const mpSexIdx = stemBranchToSex(mp.stemIdx, mp.branchIdx);
+  const dy = sexToStemBranch(((mpSexIdx + offset) % 60 + 60) % 60);
+  const ageStart = Math.round((startAge + i * 10) * 10) / 10;
+  const ageEnd = Math.round((startAge + (i + 1) * 10) * 10) / 10;
+  dayuns.push({ ...dy, ageStart, ageEnd, index: i });
+}
+
+// 当前大运
+const currentAge = 2026 - BIRTH.year; // ~20岁
+const currentDayun = dayuns.find(d => currentAge >= d.ageStart && currentAge < d.ageEnd);
+
+// 渲染大运
+(function renderDayun() {
+  const container = document.getElementById('dayunRow');
+  dayuns.forEach(dy => {
+    const chip = document.createElement('div');
+    chip.className = 'dayun-chip' + (dy === currentDayun ? ' active' : '');
+    chip.innerHTML = `<div class="dy-stem">${dy.stem}${dy.branch}</div><div class="dy-age">${dy.ageStart}-${dy.ageEnd}岁</div>`;
+    container.appendChild(chip);
+  });
+})();
+
+// ==================== 流年评分引擎 ====================
+// 日主辛金身强: 喜水(泄)、木(耗)、火(克); 忌土(生)、金(助)
+function yearScore(yearYp, dayunDy, dayStemIdx) {
+  const ys = yearYp.stemIdx;  // 年天干序号
+  const yb = yearYp.branchIdx; // 年地支序号
+  const yElem = STEM_ELEM[ys];  // 年干五行
+  const ybElem = BRANCH_ELEM[yb]; // 年支本气五行
+
+  let base = 50;
+  const notes = [];
+
+  // 1. 年干五行对日主的生克 (权重±15)
+  if (ELEM_GEN['金'] === yElem) { // 金生水, 水生木... yElem生金?
+    // 年干生日主
+    if (BODY_STRONG) { base -= 15; notes.push('年干印星生身(土→金)，加重身强'); }
+    else { base += 15; notes.push('年干印星生身，补益日主'); }
+  } else if (ELEM_REL['金'] === yElem) { // 土生金 → yElem=土
+    if (BODY_STRONG) { base -= 15; notes.push('年干印星生身(土→金)，加重身强'); }
+    else { base += 15; notes.push('年干印星生身，补益日主'); }
+  } else if (ELEM_BY['金'] === yElem) { // 火克金
+    if (BODY_STRONG) { base += 5; notes.push('年干官杀克身(火→金)，制衡日主'); }
+    else { base -= 10; notes.push('年干官杀克身，日主受制'); }
+  } else if (ELEM_CTRL['金'] === yElem) { // 金克木 → yElem=木
+    if (BODY_STRONG) { base += 12; notes.push('年干财星耗身(金→木)，消耗过剩能量'); }
+    else { base -= 5; notes.push('年干财星耗身，身弱不胜财'); }
+  } else if (yElem === '金') { // 比劫
+    if (BODY_STRONG) { base -= 8; notes.push('年干比劫帮身，加剧身强'); }
+    else { base += 10; notes.push('年干比劫帮身，增强日主'); }
+  } else if (yElem === '水') { // 食伤(金生水)
+    if (BODY_STRONG) { base += 18; notes.push('年干食伤泄秀(金→水)，才华展现'); }
+    else { base -= 8; notes.push('年干食伤泄身，精力消耗'); }
+  }
+
+  // 2. 年支与四柱地支关系 (权重±12)
+  const natalBranches = [yp.branchIdx, mp.branchIdx, dp.branchIdx, hp.branchIdx];
+  // 冲: (子午)4, (丑未)3, (寅申)6, (卯酉)7, (辰戌)5, (巳亥)8
+  const clashMap = { 0:6, 6:0, 1:7, 7:1, 2:8, 8:2, 3:9, 9:3, 4:10, 10:4, 5:11, 11:5 };
+  let clashCount = 0, combineCount = 0;
+  const combineMap = { 0:1,1:0, 2:11,11:2, 3:10,10:3, 4:9,9:4, 5:8,8:5, 6:7,7:6 };
+
+  natalBranches.forEach(nb => {
+    if (clashMap[yb] === nb) clashCount++;
+    if (combineMap[yb] === nb) combineCount++;
+  });
+
+  if (clashCount > 0) { base -= clashCount * 5; notes.push(`年支冲本命地支(${clashCount}处)，变动较大`); }
+  if (combineCount > 0) { base += combineCount * 5; notes.push(`年支合本命地支(${combineCount}处)，和谐顺畅`); }
+
+  // 3. 流年与大运关系 (权重±8)
+  if (dayunDy) {
+    const dyStem = dayunDy.stemIdx;
+    const dyBranch = dayunDy.branchIdx;
+    // 天干五合: 甲己,乙庚,丙辛,丁壬,戊癸 → (0,5),(1,6),(2,7),(3,8),(4,9)
+    const stemCombine = (ys + 5) % 10 === dyStem || (dyStem + 5) % 10 === ys;
+    if (stemCombine) { base += 5; notes.push('流年天干合大运天干，天地有情'); }
+    // 地支
+    if (clashMap[yb] === dyBranch) { base -= 5; notes.push('流年冲大运，运势波动'); }
+    if (combineMap[yb] === dyBranch) { base += 5; notes.push('流年合大运，运势稳定'); }
+  }
+
+  // 4. 年支五行 (权重±5)
+  if (BODY_STRONG) {
+    if (['水','木','火'].includes(ybElem)) base += 3;
+    else base -= 3;
+  }
+
+  // 5. 季节波动 (生成12个月的分数，用于K线最高最低)
+  const monthlyScores = [];
+  const monthStartStemOffset = MONTH_STEM_OFFSET[ys % 5]; // 年上起月
+  for (let mi = 0; mi < 12; mi++) {
+    const mStem = (monthStartStemOffset + mi) % 10;
+    const mBranch = (mi + 2) % 12; // mi=月序(寅=0), 转为地支序号(寅=2)
+    const mElem = STEM_ELEM[mStem];
+    let ms = base;
+    if (BODY_STRONG) {
+      if (['水','木'].includes(mElem)) ms += 8;
+      else if (mElem === '火') ms += 2;
+      else if (mElem === '土') ms -= 5;
+      else ms -= 3;
+    } else {
+      if (mElem === '土' || mElem === '金') ms += 5;
+      else ms -= 3;
+    }
+    // 月支与年支关系
+    if (clashMap[mBranch] === yb) ms -= 5;
+    if (combineMap[mBranch] === yb) ms += 5;
+    monthlyScores.push(Math.round(ms));
+  }
+
+  const open = Math.round(base);
+  const close = Math.round((base + (BODY_STRONG ? (['水','木','火'].includes(yElem)?6:['土'].includes(yElem)?-6:-2) : (['土','金'].includes(yElem)?6:-4))));
+  const high = Math.max(...monthlyScores);
+  const low = Math.min(...monthlyScores);
+
+  return {
+    open: Math.max(0, Math.min(100, open)),
+    close: Math.max(0, Math.min(100, close)),
+    high: Math.max(0, Math.min(100, high)),
+    low: Math.max(0, Math.min(100, low)),
+    monthlyScores,
+    notes: notes.length ? notes : ['平运之年']
+  };
+}
+
+// ==================== 生成所有年份数据 ====================
+const chartData = [];
+const startYear = BIRTH.year;
+const endYear = BIRTH.year + 80;
+
+for (let y = startYear; y <= endYear; y++) {
+  const yyp = yearPillar(y);
+  const age = y - BIRTH.year;
+  // 找到该年对应的大运
+  const dy = dayuns.find(d => age >= d.ageStart && age < d.ageEnd);
+  const score = yearScore(yyp, dy, DAY_STEM_IDX);
+
+  chartData.push({
+    year: y,
+    age: age,
+    yearPillar: yyp.stem + yyp.branch,
+    dayun: dy ? (dy.stem + dy.branch) : '—',
+    ...score
+  });
+}
+
+// ==================== ECharts K线图 ====================
+(function renderChart() {
+  const dom = document.getElementById('klines');
+  const chart = echarts.init(dom, null, {
+    width: dom.clientWidth,
+    height: dom.clientHeight,
+    devicePixelRatio: window.devicePixelRatio || 1
+  });
+
+  // 准备K线数据 [open, close, low, high]
+  const kdata = chartData.map(d => [d.open, d.close, d.low, d.high]);
+
+  // X轴标签(每5年标)
+  const xLabels = chartData.map(d => (d.year % 5 === 0 || d.year === startYear) ? String(d.year) : '');
+
+  // 大运背景区域
+  const dayunZones = [];
+  dayuns.forEach(dy => {
+    const s = Math.max(startYear, Math.round(BIRTH.year + dy.ageStart));
+    const e = Math.min(endYear, Math.round(BIRTH.year + dy.ageEnd));
+    if (s <= endYear && e >= startYear) {
+      dayunZones.push({
+        xAxis: chartData.findIndex(d => d.year >= s),
+        xAxis2: chartData.findIndex(d => d.year >= e) - 1,
+        label: dy.stem + dy.branch
+      });
+    }
+  });
+
+  // 当前年份标记
+  const thisYearIdx = chartData.findIndex(d => d.year === 2026);
+
+  const option = {
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      backgroundColor: '#1e1e1e',
+      borderColor: '#3a3a3a',
+      textStyle: { color: '#e0d5c1', fontSize: 12 },
+      formatter: function(params) {
+        const d = chartData[params[0].dataIndex];
+        const color = d.close >= d.open ? '#c0392b' : '#27ae60';
+        const dir = d.close >= d.open ? '📈 渐入佳境' : '📉 先盛后衰';
+        return `<div style="font-size:16px;font-weight:700;margin-bottom:4px">${d.yearPillar}年 (${d.year}年·${d.age}岁)</div>
+          <div>大运: ${d.dayun}</div>
+          <div style="margin-top:4px">开盘: <b>${d.open}</b> → 收盘: <b style="color:${color}">${d.close}</b> ${dir}</div>
+          <div>最高: <b style="color:#c0392b">${d.high}</b>　最低: <b style="color:#27ae60">${d.low}</b></div>
+          <div style="margin-top:4px;color:#aaa;font-size:11px">综合评分: ${Math.round((d.open+d.close+d.high+d.low)/4)}/100</div>`;
+      }
+    },
+    grid: {
+      left: 12, right: 16, top: 20, bottom: 40,
+      containLabel: false
+    },
+    xAxis: {
+      type: 'category',
+      data: xLabels,
+      axisLine: { lineStyle: { color: '#333' } },
+      axisTick: { show: false },
+      axisLabel: { color: '#666', fontSize: 10, interval: 0 },
+      splitLine: { show: false }
+    },
+    yAxis: {
+      type: 'value',
+      min: 0, max: 100,
+      interval: 20,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: '#555', fontSize: 10, formatter: v => v === 0 ? '' : v === 100 ? '' : v },
+      splitLine: { lineStyle: { color: '#1a1a1a' } }
+    },
+    series: [{
+      type: 'candlestick',
+      data: kdata,
+      itemStyle: {
+        color: '#c0392b',
+        color0: '#27ae60',
+        borderColor: '#c0392b',
+        borderColor0: '#27ae60',
+        borderWidth: 1
+      },
+      barWidth: '65%',
+      markLine: thisYearIdx >= 0 ? {
+        silent: true,
+        symbol: 'none',
+        lineStyle: { color: '#c9a95c', type: 'dashed', width: 1.5 },
+        label: { show: true, position: 'start', formatter: '此刻', color: '#c9a95c', fontSize: 11 },
+        data: [{ xAxis: thisYearIdx }]
+      } : undefined,
+      markArea: {
+        silent: true,
+        data: dayunZones.map((z, i) => [{
+          xAxis: z.xAxis,
+          itemStyle: { color: i % 2 === 0 ? 'rgba(201,169,92,0.04)' : 'rgba(255,255,255,0.02)' },
+          label: { show: true, position: ['0%', '100%'], color: '#555', fontSize: 10, formatter: z.label }
+        }, { xAxis: z.xAxis2 }])
+      }
+    }]
+  };
+
+  chart.setOption(option);
+
+  // 点击事件
+  chart.on('click', function(params) {
+    if (params.dataIndex !== undefined) {
+      showPopup(chartData[params.dataIndex]);
+    }
+  });
+
+  // 窗口大小变化
+  window.addEventListener('resize', () => chart.resize());
+
+  // 保存引用
+  window.__baziChart = chart;
+})();
+
+// ==================== 弹窗 ====================
+function showPopup(d) {
+  document.getElementById('popYear').textContent = d.year + '年';
+  const avg = Math.round((d.open + d.close + d.high + d.low) / 4);
+  const color = avg >= 60 ? '#c0392b' : avg >= 40 ? '#c9a95c' : '#27ae60';
+  const level = avg >= 80 ? '大吉' : avg >= 60 ? '吉' : avg >= 40 ? '平' : avg >= 20 ? '凶' : '大凶';
+  document.getElementById('popPillar').textContent = d.yearPillar + ' · ' + d.age + '岁 · 大运' + d.dayun;
+  document.getElementById('popScore').innerHTML = `<span style="color:${color}">${avg}</span> <span style="font-size:16px;color:#999">/ 100 · ${level}</span>`;
+  document.getElementById('popDetail').innerHTML = `
+    开盘 ${d.open} → 收盘 ${d.close}<br>
+    最高 ${d.high} · 最低 ${d.low}<br>
+    <span style="color:#999">${d.notes.join('<br>')}</span>
+  `;
+  document.getElementById('popupOverlay').classList.add('show');
+}
+function closePopup() {
+  document.getElementById('popupOverlay').classList.remove('show');
+}
+
+// ==================== Toast ====================
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+// 初始化提示
+setTimeout(() => showToast('👆 点击蜡烛查看年份详情'), 600);
+
+console.log('===== 八字排盘结果 =====');
+console.log('出生:', BIRTH.year, BIRTH.month, BIRTH.day, BIRTH.hour+':'+BIRTH.minute, '男');
+console.log('年柱:', yp.stem+yp.branch, '月柱:', mp.stem+mp.branch, '日柱:', dp.stem+dp.branch, '时柱:', hp.stem+hp.branch);
+console.log('日主:', dp.stem+'金', BODY_STRONG?'身强':'身弱');
+console.log('起运:', startAge+'岁');
+console.log('大运:', dayuns.map(d=>d.stem+d.branch+'('+d.ageStart+'-'+d.ageEnd+'岁)').join(', '));
+console.log('当前大运:', currentDayun?.stem+currentDayun?.branch);
+</script>
+</body>
+</html>
